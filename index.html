@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Advanced Slider-Crank Wave Generator</title>
+<style>
+body{
+    margin:0;
+    background:#0f0f0f;
+    color:white;
+    font-family:Arial;
+    text-align:center;
+}
+canvas{
+    background:#1a1a1a;
+    display:block;
+    margin:0 auto;
+}
+.controls{
+    margin:10px;
+}
+input{
+    margin:5px;
+}
+.panel{
+    display:flex;
+    justify-content:center;
+    gap:40px;
+    margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Advanced Slider–Crank Wave Generator (Mechanical + Fluid Model)</h2>
+
+<div class="controls">
+RPM <input type="range" id="rpm" min="10" max="150" value="60">
+Crank Radius <input type="range" id="radius" min="40" max="120" value="70">
+Weight (kg) <input type="range" id="mass" min="1" max="15" value="5">
+Water Depth (m) <input type="range" id="depth" min="1" max="5" value="2">
+<button onclick="toggle()">Start / Stop</button>
+</div>
+
+<div class="panel">
+<div id="data"></div>
+</div>
+
+<canvas id="canvas" width="1000" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let running = false;
+let angle = 0;
+
+const rodLength = 250;
+const flywheelRadius = 90;
+const shaftX = 250;
+const shaftY = 300;
+
+const g = 9.81;
+const rho = 1000;
+const mu = 0.001;
+
+function toggle(){ running = !running; }
+
+function draw(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let rpm = parseFloat(document.getElementById("rpm").value);
+let r = parseFloat(document.getElementById("radius").value);
+let m = parseFloat(document.getElementById("mass").value);
+let h = parseFloat(document.getElementById("depth").value);
+
+let omega = (rpm*2*Math.PI)/60;
+
+if(running){
+angle += omega*0.016;
+}
+
+// Exact slider displacement equation
+let x = r*Math.cos(angle) + 
+Math.sqrt(rodLength**2 - (r*Math.sin(angle))**2);
+
+let crankX = shaftX + r*Math.cos(angle);
+let crankY = shaftY + r*Math.sin(angle);
+let sliderX = shaftX + x;
+
+// Flywheel
+ctx.beginPath();
+ctx.arc(shaftX,shaftY,flywheelRadius,0,2*Math.PI);
+ctx.strokeStyle="gray";
+ctx.lineWidth=4;
+ctx.stroke();
+
+// Crank
+ctx.beginPath();
+ctx.moveTo(shaftX,shaftY);
+ctx.lineTo(crankX,crankY);
+ctx.strokeStyle="yellow";
+ctx.lineWidth=4;
+ctx.stroke();
+
+// Connecting rod
+ctx.beginPath();
+ctx.moveTo(crankX,crankY);
+ctx.lineTo(sliderX,shaftY);
+ctx.strokeStyle="white";
+ctx.lineWidth=3;
+ctx.stroke();
+
+// Slider
+ctx.fillStyle="red";
+ctx.fillRect(sliderX-25,shaftY-30,50,60);
+
+// Weight animation
+ctx.fillStyle="orange";
+ctx.fillRect(100,50+angle*5%200,30,50);
+ctx.fillText("Gravity Weight",60,40);
+
+// Torque
+let pulleyRadius = 0.05;
+let torque = pulleyRadius*m*g;
+
+// Fluid calculations
+let velocity = r*omega;
+let Re = (rho*velocity*0.1)/mu;
+let Fr = velocity/Math.sqrt(g*h);
+let waveSpeed = Math.sqrt(g*h);
+let amplitude = r/30;
+
+// Draw wave
+ctx.beginPath();
+ctx.moveTo(600,400);
+for(let i=600;i<1000;i++){
+let y = 400 + amplitude*50*Math.sin((i-600)*0.05 - angle);
+ctx.lineTo(i,y);
+}
+ctx.strokeStyle="cyan";
+ctx.lineWidth=2;
+ctx.stroke();
+ctx.fillStyle="blue";
+ctx.fillRect(600,400,400,200);
+
+// Graph (displacement vs time)
+ctx.beginPath();
+ctx.moveTo(600,150);
+for(let i=0;i<300;i++){
+let y = 150 + 40*Math.sin(i*0.05 - angle);
+ctx.lineTo(600+i,y);
+}
+ctx.strokeStyle="lime";
+ctx.stroke();
+
+// Data display
+document.getElementById("data").innerHTML = `
+Torque = ${torque.toFixed(2)} Nm <br>
+Angular Velocity = ${omega.toFixed(2)} rad/s <br>
+Reynolds Number = ${Re.toFixed(0)} <br>
+Froude Number = ${Fr.toFixed(2)} <br>
+Wave Speed = ${waveSpeed.toFixed(2)} m/s
+`;
+
+requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>
